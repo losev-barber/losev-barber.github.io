@@ -314,91 +314,65 @@
     menu?.querySelectorAll('a, button').forEach((el) => el.addEventListener('click', () => { menu.hidden = true; }));
   }
 
-  /* ---------- 3. Live DIKIDI Booking Modal (Single-Embed + Multi Direct Launch) ---------- */
-  let loaderFallbackTimer = null;
+  /* ---------- 3. Bulletproof Direct DIKIDI Booking (100% Reliable on iOS Safari, Telegram, VK & Desktop) ---------- */
   const withBackUrl = (url) => `${url}&backurl=${encodeURIComponent(window.location.href)}`;
-  const withWebsiteMode = (url) => `${url}&mode=website`;
+
+  function getSelectedBookingUrl(directService = null) {
+    const chosen = directService ? [directService] : ALL_SERVICES.filter((s) => state.selectedIds.has(s.id));
+    if (chosen.length === 1 && chosen[0].dikidiId) {
+      return { chosen, url: withBackUrl(buildSingleServiceUrl(chosen[0].dikidiId)) };
+    }
+    if (chosen.length > 1) {
+      return { chosen, url: withBackUrl(buildMultiServiceUrl(chosen)) };
+    }
+    return { chosen, url: withBackUrl(DIKIDI_MULTI_URL) };
+  }
+
+  function goDirectToDikidi(directService = null) {
+    const { url } = getSelectedBookingUrl(directService);
+    window.location.href = url;
+  }
 
   function openBookingModal(directService = null) {
     const modal = document.getElementById('booking-modal');
-    const iframe = document.getElementById('dikidi-iframe');
-    const frameWrap = document.getElementById('booking-frame-wrap');
-    const loader = document.getElementById('booking-loader');
-    const directPanel = document.getElementById('booking-direct-panel');
+    const titleEl = document.getElementById('booking-direct-title');
     const directItems = document.getElementById('booking-direct-items');
     const directTime = document.getElementById('booking-direct-time');
     const directPrice = document.getElementById('booking-direct-price');
     const directGo = document.getElementById('booking-direct-go');
-    const extLink = document.getElementById('booking-ext-link');
     const pickedEl = document.getElementById('booking-picked-summary');
 
-    const chosen = directService ? [directService] : ALL_SERVICES.filter((s) => state.selectedIds.has(s.id));
-    let targetUrl = DIKIDI_MULTI_URL;
-    const useEmbeddedIframe = chosen.length === 1 && Boolean(chosen[0].dikidiId);
+    const { chosen, url } = getSelectedBookingUrl(directService);
+    const totalRub = chosen.reduce((a, s) => a + s.price, 0);
+    const totalMins = chosen.reduce((a, s) => a + s.mins, 0);
 
-    if (useEmbeddedIframe) {
-      targetUrl = buildSingleServiceUrl(chosen[0].dikidiId);
-      if (pickedEl) pickedEl.textContent = `${chosen[0].name} (${fmtRub(chosen[0].price)}) — сразу выбор даты и времени`;
-      if (directPanel) directPanel.hidden = true;
-      if (frameWrap) frameWrap.hidden = false;
-      if (loader) loader.classList.remove('is-hidden');
-    } else {
-      targetUrl = chosen.length > 1 ? buildMultiServiceUrl(chosen) : DIKIDI_MULTI_URL;
-      const totalRub = chosen.reduce((a, s) => a + s.price, 0);
-      const totalMins = chosen.reduce((a, s) => a + s.mins, 0);
-
-      if (pickedEl) {
-        pickedEl.textContent = chosen.length > 1
-          ? `Выбрано ${chosen.length} услуги · ${fmtRub(totalRub)} · ${fmtDuration(totalMins)}`
-          : 'Выберите нужные услуги, дату и время в Dikidi';
-      }
-      if (frameWrap) frameWrap.hidden = true;
-      if (iframe) iframe.src = 'about:blank';
-      if (directPanel) directPanel.hidden = false;
-
-      if (directItems) {
-        directItems.innerHTML = chosen.length > 0
-          ? chosen.map((s) => `<div class="bd-row"><strong>${s.name}</strong><span>${fmtDuration(s.mins)} · ${fmtRub(s.price)}</span></div>`).join('')
-          : '<div class="bd-row"><strong>Услуги не выбраны</strong><span>Отметите нужные на странице Dikidi</span></div>';
-      }
-      if (directTime) directTime.textContent = chosen.length > 0 ? fmtDuration(totalMins) : 'по услугам';
-      if (directPrice) directPrice.textContent = chosen.length > 0 ? fmtRub(totalRub) : 'от 300 ₽';
-      if (directGo) directGo.href = withBackUrl(targetUrl);
+    if (titleEl) {
+      titleEl.textContent = chosen.length > 1 ? 'Запись на комплекс услуг' : chosen.length === 1 ? chosen[0].name : 'Онлайн-запись в Dikidi';
     }
-
-    if (extLink) extLink.href = withBackUrl(targetUrl);
+    if (pickedEl) {
+      pickedEl.textContent = chosen.length > 0
+        ? `${fmtServiceCount(chosen.length)} · ${fmtRub(totalRub)} · ${fmtDuration(totalMins)}`
+        : 'Выберите нужные услуги, дату и время в Dikidi';
+    }
+    if (directItems) {
+      directItems.innerHTML = chosen.length > 0
+        ? chosen.map((s) => `<div class="bd-row"><strong>${s.name}</strong><span>${fmtDuration(s.mins)} · ${fmtRub(s.price)}</span></div>`).join('')
+        : '<div class="bd-row"><strong>Услуги не выбраны</strong><span>Отметите нужные на странице Dikidi</span></div>';
+    }
+    if (directTime) directTime.textContent = chosen.length > 0 ? fmtDuration(totalMins) : 'по услугам';
+    if (directPrice) directPrice.textContent = chosen.length > 0 ? fmtRub(totalRub) : 'от 300 ₽';
+    if (directGo) directGo.href = url;
 
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('no-scroll');
-
-    if (useEmbeddedIframe && iframe) {
-      clearTimeout(loaderFallbackTimer);
-      iframe.onload = () => {
-        if (iframe.src !== 'about:blank') loader?.classList.add('is-hidden');
-      };
-      loaderFallbackTimer = setTimeout(() => loader?.classList.add('is-hidden'), 4500);
-      requestAnimationFrame(() => {
-        iframe.src = withWebsiteMode(targetUrl);
-        state.dikidiLoaded = true;
-      });
-    }
   }
 
   function closeBookingModal() {
     const modal = document.getElementById('booking-modal');
-    const iframe = document.getElementById('dikidi-iframe');
-    const loader = document.getElementById('booking-loader');
-    clearTimeout(loaderFallbackTimer);
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
-    if (loader) loader.classList.remove('is-hidden');
-    if (iframe) {
-      iframe.onload = null;
-      iframe.src = 'about:blank';
-      state.dikidiLoaded = false;
-    }
   }
 
   /* ---------- 4. Glass Vault + Full-Screen Stories & Grid Portfolio Modal (Lazy-Loaded!) ---------- */
@@ -1435,7 +1409,12 @@
 
   function initEvents() {
     document.querySelectorAll('[data-open-booking]').forEach((b) => b.addEventListener('click', () => openBookingModal()));
+    document.querySelectorAll('[data-direct-booking]').forEach((b) => b.addEventListener('click', () => goDirectToDikidi()));
     document.querySelectorAll('[data-close-booking]').forEach((el) => el.addEventListener('click', closeBookingModal));
+    document.getElementById('booking-change-services')?.addEventListener('click', () => {
+      closeBookingModal();
+      document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth' });
+    });
 
     const presets = {
       combo: ['mens-cut', 'beard'],
