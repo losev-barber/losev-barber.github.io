@@ -775,15 +775,68 @@
     priceAnimId = requestAnimationFrame(step);
   }
 
+  function fmtServiceCount(n) {
+    if (n % 10 === 1 && n % 100 !== 11) return `${n} услуга`;
+    if ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) return `${n} услуги`;
+    return `${n} услуг`;
+  }
+
+  let mobileBarInBuilder = false;
+  let mobileBarSummaryVisible = false;
+
+  function syncMobilePriceBar() {
+    const bar = document.getElementById('mobile-price-bar');
+    if (!bar) return;
+    const cookieBar = document.getElementById('cookie-bar');
+    const cookieOpen = cookieBar && !cookieBar.hidden;
+    const shouldShow =
+      window.innerWidth <= 860 &&
+      state.selectedIds.size > 0 &&
+      mobileBarInBuilder &&
+      !mobileBarSummaryVisible &&
+      !cookieOpen;
+    bar.classList.toggle('is-visible', shouldShow);
+  }
+
+  function initMobilePriceBar() {
+    const services = document.getElementById('services-container');
+    const summaryCard = document.querySelector('.summary-card-dark');
+    if (!services) return;
+
+    const builderObs = new IntersectionObserver((entries) => {
+      mobileBarInBuilder = entries.some((e) => e.isIntersecting);
+      syncMobilePriceBar();
+    }, { threshold: 0.05 });
+    builderObs.observe(services);
+
+    if (summaryCard) {
+      const sumObs = new IntersectionObserver((entries) => {
+        mobileBarSummaryVisible = entries.some((e) => e.isIntersecting);
+        syncMobilePriceBar();
+      }, { threshold: 0.15 });
+      sumObs.observe(summaryCard);
+    }
+
+    window.addEventListener('resize', syncMobilePriceBar, { passive: true });
+    syncMobilePriceBar();
+  }
+
   function renderSummary() {
     const listEl = document.getElementById('selected-list');
     const timeEl = document.getElementById('summary-time');
     const priceEl = document.getElementById('summary-price');
+    const mpbMeta = document.getElementById('mpb-meta');
+    const mpbPrice = document.getElementById('mpb-price');
     const chosen = ALL_SERVICES.filter((s) => state.selectedIds.has(s.id));
 
     const totalPrice = chosen.reduce((a, s) => a + s.price, 0);
-    timeEl.textContent = fmtDuration(chosen.reduce((a, s) => a + s.mins, 0));
+    const totalMins = chosen.reduce((a, s) => a + s.mins, 0);
+    timeEl.textContent = fmtDuration(totalMins);
     animatePrice(priceEl, totalPrice);
+
+    if (mpbMeta) mpbMeta.textContent = `${fmtServiceCount(chosen.length).toUpperCase()} · ${fmtDuration(totalMins).toUpperCase()}`;
+    if (mpbPrice) mpbPrice.textContent = fmtRub(totalPrice);
+    syncMobilePriceBar();
 
     if (chosen.length === 0) {
       listEl.innerHTML = '<div style="font-size:13px;color:var(--ink-light-muted)">Отметьте нужные услуги, чтобы рассчитать время и стоимость.</div>';
@@ -1416,13 +1469,14 @@
       localStorage.setItem(COOKIE_KEY, JSON.stringify({ essential: true, analytics: allow, ts: Date.now() }));
       bar.hidden = true;
       prefs.hidden = true;
+      syncMobilePriceBar();
       showToast(allow ? 'Cookie приняты' : 'Только необходимые Cookie');
     };
     document.getElementById('cookie-accept')?.addEventListener('click', () => saveCookie(true));
     document.getElementById('cookie-essential')?.addEventListener('click', () => saveCookie(false));
     document.getElementById('cookie-customize')?.addEventListener('click', () => { prefs.hidden = !prefs.hidden; });
     document.getElementById('cookie-save')?.addEventListener('click', () => saveCookie(Boolean(analytics?.checked)));
-    document.getElementById('open-cookie-prefs')?.addEventListener('click', () => { bar.hidden = false; prefs.hidden = false; });
+    document.getElementById('open-cookie-prefs')?.addEventListener('click', () => { bar.hidden = false; prefs.hidden = false; syncMobilePriceBar(); });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeBookingModal(); closeLegal(); }
@@ -1435,6 +1489,7 @@
     initPortfolioGallery();
     renderServices();
     renderSummary();
+    initMobilePriceBar();
     initSkillDarts();
     initReviewsCarousel();
     initEvents();
