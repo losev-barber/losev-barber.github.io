@@ -1195,12 +1195,12 @@ img { display: block; max-width: 100%; }
 .modal:not(.is-open) iframe { display: none; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(6, 8, 12, 0.86); }
 
-/* Booking Modal */
+/* Booking Modal (Compact Direct Launch — Zero Cross-Origin Iframe Bugs) */
 .booking-dialog {
   position: relative;
   z-index: 2;
-  width: min(920px, 100%);
-  height: min(88vh, 780px);
+  width: min(560px, 100%);
+  max-height: 90dvh;
   border-radius: 24px;
   background: #131620;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -1300,6 +1300,7 @@ img { display: block; max-width: 100%; }
 .booking-direct-totals { display: flex; justify-content: space-between; align-items: flex-end; padding-top: 6px; }
 .booking-direct-totals span { display: block; font-size: 10px; color: var(--ink-light-muted); margin-bottom: 3px; }
 .booking-direct-totals strong { font-family: var(--font-display); font-size: 20px; }
+.booking-direct-actions { display: flex; flex-direction: column; gap: 10px; }
 
 /* Full-Screen Stories & Grid Portfolio Modal */
 .pf-modal-dialog {
@@ -1739,7 +1740,7 @@ img { display: block; max-width: 100%; }
   .pf-swipe-hint { display: none; }
   .pf-modal-foot .btn-primary { width: 100%; }
 
-  .booking-dialog { height: 92dvh; border-radius: 18px; }
+  .booking-dialog { max-height: 92dvh; border-radius: 18px; }
   .booking-head { padding: 12px 14px; }
   .booking-direct-panel { padding: 16px; }
   .booking-direct-card { padding: 20px; }
